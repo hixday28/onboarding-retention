@@ -16,22 +16,14 @@ from zipfile import ZipFile
 import numpy as np
 import pandas as pd
 
+from retention import difference_ci, wilson
+
 
 CTRIP_ARCHIVE = "https://drive.google.com/uc?export=download&id=1xvEVI74v3xsfnwNvRwyOz9Mup-aNYiE8"
 CTRIP_SHA256 = "c858416d2e3eb1ce967a63584014738923454511288621ecb0e003b44c7bb2fa"
 END_WEEK = 37
 SEED = 20261129
 REPETITIONS = 5000
-
-
-def wilson(events, total):
-    """Two-sided 95% Wilson score interval for a proportion."""
-    z = 1.959963984540054
-    risk = events / total
-    denominator = 1 + z**2 / total
-    center = (risk + z**2 / (2 * total)) / denominator
-    half_width = z * math.sqrt(risk * (1 - risk) / total + z**2 / (4 * total**2)) / denominator
-    return center - half_width, center + half_width
 
 
 def bank_reanalysis():
@@ -41,8 +33,8 @@ def bank_reanalysis():
     invited = invited_exits / invited_n
     control = control_exits / control_n
     diff = invited - control
-    lower_invited, upper_invited = wilson(invited_exits, invited_n)
-    lower_control, upper_control = wilson(control_exits, control_n)
+    invited_ci = wilson(invited_exits, invited_n)
+    control_ci = wilson(control_exits, control_n)
     ratio = invited / control
     se_log_ratio = math.sqrt(1 / invited_exits - 1 / invited_n + 1 / control_exits - 1 / control_n)
     return {
@@ -51,10 +43,7 @@ def bank_reanalysis():
         "assigned_to_activity": {"departures": invited_exits, "total": invited_n, "risk": invited},
         "control": {"departures": control_exits, "total": control_n, "risk": control},
         "risk_difference": diff,
-        "risk_difference_ci95_newcombe": [
-            diff - math.hypot(invited - lower_invited, upper_control - control),
-            diff + math.hypot(upper_invited - invited, control - lower_control),
-        ],
+        "risk_difference_ci95_newcombe": list(difference_ci(invited, invited_ci, control, control_ci)),
         "risk_ratio": ratio,
         "risk_ratio_ci95_log_wald": [ratio * math.exp(sign * 1.959963984540054 * se_log_ratio) for sign in (-1, 1)],
     }

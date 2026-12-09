@@ -113,6 +113,24 @@ def load_tables(folder):
     return spells, training, surveys
 
 
+def wilson(successes, n):
+    """Двусторонний 95%-й интервал Уилсона для доли."""
+    z = 1.959963984540054
+    rate = successes / n
+    scale = 1 + z**2 / n
+    center = (rate + z**2 / (2 * n)) / scale
+    width = z * math.sqrt(rate * (1 - rate) / n + z**2 / (4 * n**2)) / scale
+    return max(0.0, center - width), min(1.0, center + width)
+
+
+def difference_ci(first, first_ci, second, second_ci):
+    """Интервал Ньюкомба для разности двух независимых долей."""
+    delta = first - second
+    lower = delta - math.hypot(first - first_ci[0], second_ci[1] - second)
+    upper = delta + math.hypot(first_ci[1] - first, second - second_ci[0])
+    return lower, upper
+
+
 def survival_curve(observations):
     """Каплан–Майер, события перед цензурированием при совпадении сроков."""
     exits = Counter(day for day, event in observations if event)
